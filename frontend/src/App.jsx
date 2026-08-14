@@ -17,6 +17,7 @@ import SelfHealing from "./pages/SelfHealing/SelfHealingPage";
 import Schedules from "./pages/Settings/Schedules";
 import Settings from "./pages/Settings/Settings";
 import ReportDetails from "./pages/Reports/ReportDetails";
+import ExcelRepository from "./pages/ExcelRepository/ExcelRepository";
 
 function ProtectedRoute({ children }) {
   const { currentUser } = useAuth();
@@ -43,6 +44,7 @@ export default function App() {
       <Route path="/schedules" element={<ProtectedRoute><Schedules /></ProtectedRoute>} />
       <Route path="/reports/:runId" element={<ProtectedRoute><ReportDetails /></ProtectedRoute>} />
       <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+      <Route path="/excel-repo" element={<ProtectedRoute><ExcelRepository /></ProtectedRoute>} />
     </Routes>
   );
 }

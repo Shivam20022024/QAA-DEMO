@@ -31,6 +31,7 @@ const sidebarItems = [
   { id: "ai_builder", path: "/ai-builder",  label: "AI Suite Generator", icon: Wand2 },
   { id: "ai_code",    path: "/ai-code",     label: "AI Code Generator",  icon: Layers },
   { id: "healing",    path: "/self-healing",label: "Self-Healing",       icon: Wand2 },
+  { id: "excel",      path: "/excel-repo",  label: "Excel Repository",   icon: FolderOpen },
 ];
 
 export default function Layout({ children }) {

@@ -28,6 +28,7 @@ import aiRoutes from './routes/ai';
 import autonomousRoutes from './routes/autonomous';
 import jiraRoutes from './routes/jira';
 import healingRoutes from './routes/healing';
+import excelRoutes from './routes/excel';
 
 app.use('/api/v1/suites', suitesRoutes);
 app.use('/api/v1/executions', executionRoutes);
@@ -38,6 +39,7 @@ app.use('/api/v1/ai', aiRoutes);
 app.use('/api/v1/autonomous', autonomousRoutes);
 app.use('/api/v1/jira', jiraRoutes);
 app.use('/api/v1/healing', healingRoutes);
+app.use('/api/v1/excel', excelRoutes);
 
 // Ensure Supabase buckets exist
 ensureBucketsExist().catch(console.error);

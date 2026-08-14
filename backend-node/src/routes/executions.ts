@@ -41,6 +41,7 @@ router.get('/:id', async (req: AuthRequest, res) => {
         videos: true,
         reports: true,
         healingEvents: true,
+        childExecutions: true
       }
     });
     if (!execution) return res.status(404).json({ error: 'Not found' });
@@ -73,6 +74,7 @@ router.get('/:id', async (req: AuthRequest, res) => {
 
     res.json({
       ...execution,
+      isBatchSummary: execution.childExecutions && execution.childExecutions.length > 0,
       stepLogs: safeStepLogs,
       videos: execution.videos || [],
       screenshots: execution.screenshots || [],

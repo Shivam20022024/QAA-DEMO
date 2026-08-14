@@ -861,7 +861,68 @@ function ReportDetailsContent() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        <div className="lg:col-span-7 space-y-8">
+        {selectedRun.isBatchSummary ? (
+          <div className="lg:col-span-12 space-y-6">
+            <div className="glass-panel p-8 rounded-2xl shadow-xl text-center border border-indigo-500/30 bg-slate-900/60">
+              <h3 className="text-xl font-bold text-white mb-2">Excel Batch Execution</h3>
+              <p className="text-slate-400 mb-6">Batch execution — individual test artifacts are available in child executions.</p>
+              
+              <div className="grid grid-cols-4 gap-4 max-w-3xl mx-auto mb-8">
+                <div className="bg-slate-950/50 p-4 rounded-xl border border-white/5">
+                  <span className="block text-slate-500 text-xs font-bold uppercase tracking-wider mb-1">Total Tests</span>
+                  <span className="block text-2xl font-black text-white">{selectedRun.childExecutions.length}</span>
+                </div>
+                <div className="bg-slate-950/50 p-4 rounded-xl border border-white/5">
+                  <span className="block text-slate-500 text-xs font-bold uppercase tracking-wider mb-1">Passed</span>
+                  <span className="block text-2xl font-black text-emerald-400">{selectedRun.childExecutions.filter(c => c.status === 'PASSED').length}</span>
+                </div>
+                <div className="bg-slate-950/50 p-4 rounded-xl border border-white/5">
+                  <span className="block text-slate-500 text-xs font-bold uppercase tracking-wider mb-1">Failed</span>
+                  <span className="block text-2xl font-black text-rose-400">{selectedRun.childExecutions.filter(c => c.status === 'FAILED').length}</span>
+                </div>
+                <div className="bg-slate-950/50 p-4 rounded-xl border border-white/5">
+                  <span className="block text-slate-500 text-xs font-bold uppercase tracking-wider mb-1">Skipped</span>
+                  <span className="block text-2xl font-black text-slate-400">{selectedRun.childExecutions.filter(c => c.status === 'SKIPPED').length}</span>
+                </div>
+              </div>
+              
+              <div className="bg-slate-950/30 rounded-xl overflow-hidden border border-white/5 text-left">
+                <div className="px-6 py-4 border-b border-white/5 bg-slate-900/50 flex justify-between items-center">
+                  <h4 className="font-bold text-white">Child Executions</h4>
+                </div>
+                <div className="divide-y divide-white/5 max-h-[500px] overflow-y-auto">
+                  {selectedRun.childExecutions.map(child => (
+                    <div key={child.id} onClick={() => navigate(`/reports/${child.id}`)} className="px-6 py-4 flex items-center justify-between hover:bg-white/5 cursor-pointer transition-colors group">
+                      <div>
+                        <div className="font-bold text-white group-hover:text-indigo-400 transition-colors">
+                          {child.id.substring(0,8)}...
+                        </div>
+                        <div className="text-xs text-slate-500 mt-1">
+                          Started at {new Date(child.createdAt).toLocaleString()}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <span className="text-xs font-mono bg-slate-900 px-2 py-1 rounded text-slate-400 border border-white/10">
+                          {child.durationMs ? `${(child.durationMs / 1000).toFixed(2)}s` : '-'}
+                        </span>
+                        <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
+                          child.status === 'PASSED' ? 'bg-emerald-500/20 text-emerald-400' :
+                          child.status === 'FAILED' ? 'bg-rose-500/20 text-rose-400' :
+                          'bg-slate-800 text-slate-300'
+                        }`}>
+                          {child.status}
+                        </span>
+                        <ArrowRight className="w-4 h-4 text-slate-600 group-hover:text-indigo-400 transition-colors" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="lg:col-span-7 space-y-8">
           {aiReport ? (
             <>
               {/* Executive Summary Cards */}
@@ -1171,22 +1232,6 @@ function ReportDetailsContent() {
                 </div>
               ) : selectedRun.videos?.length > 0 && selectedRun.videos[activeVideoIndex]?.url ? (
                 <div className="relative w-full h-full flex flex-col">
-                  {selectedRun.videos.length > 1 && (
-                    <div className="absolute top-4 right-4 z-10 flex gap-2">
-                      <button 
-                        onClick={() => setActiveVideoIndex(0)}
-                        className={`px-3 py-1.5 text-xs font-bold rounded-lg shadow-sm border transition-all ${activeVideoIndex === 0 ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-slate-900/80 border-white/10 text-slate-300 hover:bg-slate-800'}`}
-                      >
-                        ▶ Test Highlights
-                      </button>
-                      <button 
-                        onClick={() => setActiveVideoIndex(1)}
-                        className={`px-3 py-1.5 text-xs font-bold rounded-lg shadow-sm border transition-all ${activeVideoIndex === 1 ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-slate-900/80 border-white/10 text-slate-300 hover:bg-slate-800'}`}
-                      >
-                        ▶ Full Execution Video
-                      </button>
-                    </div>
-                  )}
                   <video 
                     key={`video-${activeVideoIndex}`}
                     ref={videoRef}
@@ -1207,6 +1252,22 @@ function ReportDetailsContent() {
                 </div>
               )}
             </div>
+            {selectedRun.videos?.length > 1 && (
+              <div className="p-3 bg-slate-900/60 border-b border-white/5 flex gap-3 justify-center items-center">
+                <button 
+                  onClick={() => setActiveVideoIndex(0)}
+                  className={`px-4 py-2 text-sm font-bold rounded-xl shadow-sm border transition-all ${activeVideoIndex === 0 ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-slate-800/80 border-white/10 text-slate-300 hover:bg-slate-700'}`}
+                >
+                  ▶ Test Highlights
+                </button>
+                <button 
+                  onClick={() => setActiveVideoIndex(1)}
+                  className={`px-4 py-2 text-sm font-bold rounded-xl shadow-sm border transition-all ${activeVideoIndex === 1 ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-slate-800/80 border-white/10 text-slate-300 hover:bg-slate-700'}`}
+                >
+                  ▶ Full Execution Video
+                </button>
+              </div>
+            )}
             <div className="technical-log-card px-5 py-4 flex gap-3 flex-wrap items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold" style={{color:"var(--text-secondary)"}}>Technical Actions</span>
@@ -1455,6 +1516,8 @@ function ReportDetailsContent() {
             </div>
           )}
         </div>
+        </>
+        )}
       </div>
       <TraceModal isOpen={traceModalOpen} onClose={() => setTraceModalOpen(false)} runId={runId} />
       <PlanModal isOpen={planModalOpen} onClose={() => setPlanModalOpen(false)} runId={runId} />

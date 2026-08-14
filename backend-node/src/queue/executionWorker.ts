@@ -6,6 +6,7 @@ import fs from 'fs/promises';
 import * as fsSync from 'fs';
 import { supabase } from '../utils/storage';
 
+import { persistVideoArtifacts, persistExecutionResult } from '../services/execution/artifactService';
 import { RequirementsAgent } from '../agents/RequirementsAgent';
 import { TestCaseAgent } from '../agents/TestCaseAgent';
 import { TestDataAgent } from '../agents/TestDataAgent';
@@ -57,6 +58,13 @@ export const initExecutionWorker = (io: any) => {
     async (job: Job) => {
       if (job.name === 'cross-browser-suite') {
         console.log(`[FlowProducer] Parent suite job ${job.id} marked as complete.`);
+        return;
+      }
+      
+      console.log(`[Telemetry] NORMAL_WORKER_RECEIVED\nqueue=${executionQueueName}\njobId=${job.id}\njobName=${job.name}\nsource=${job.data.source || 'default'}`);
+
+      if (job.name === 'excel-batch-execution' || job.data.source === 'excel_repository') {
+        console.warn(`[Telemetry] NORMAL_WORKER_REJECTED: Job is for excel batch, should be in excel batch queue!`);
         return;
       }
       
@@ -515,72 +523,21 @@ export const initExecutionWorker = (io: any) => {
 
         // Finalize Video
         const video = sharedPage.video();
-        let finalVideoUrl = execResult.videoUrl;
-        let clientVideoUrl: string | null = null;
         
         await sharedPage.close().catch(() => {});
         await sharedContext.close().catch(() => {});
         await sharedBrowser.close().catch(() => {});
         
-        if (video) {
-          try {
-            const videoPath = await video.path();
-            if (fsSync.existsSync(videoPath)) {
-              const stats = fsSync.statSync(videoPath);
-              if (stats.size > 0) {
-                // Generate client demo video
-                let clientVideoPath = null;
-                try {
-                  clientVideoPath = await generateClientVideo(videoPath, finalStepLogs, videoStartTimeMs, executionId);
-                } catch (e) {
-                  console.error("Failed to generate client demo video:", e);
-                }
-
-                // Upload full raw video
-                const videoData = await fs.readFile(videoPath);
-                const { data, error } = await supabase.storage
-                  .from('videos')
-                  .upload(`${executionId}.mp4`, videoData, { contentType: 'video/mp4', upsert: true });
-                  
-                if (!error && data) {
-                  const { data: publicData } = supabase.storage.from('videos').getPublicUrl(data.path);
-                  finalVideoUrl = publicData.publicUrl;
-                }
-
-                // Upload client demo video
-                if (clientVideoPath && fsSync.existsSync(clientVideoPath)) {
-                  const clientData = await fs.readFile(clientVideoPath);
-                  const { data: cData, error: cError } = await supabase.storage
-                    .from('videos')
-                    .upload(`${executionId}_client.mp4`, clientData, { contentType: 'video/mp4', upsert: true });
-                  if (!cError && cData) {
-                    const { data: cPublicData } = supabase.storage.from('videos').getPublicUrl(cData.path);
-                    clientVideoUrl = cPublicData.publicUrl;
-                  }
-                }
-              }
-            }
-          } catch (e) {
-            console.error("Video processing failed in worker", e);
-          }
-        }
-
-        // Save artifacts to DB
-        if (clientVideoUrl) {
-          await prisma.video.create({
-            data: { executionLogId: executionId, url: clientVideoUrl, storagePath: `videos/${executionId}_client.webm` }
-          });
-        }
-        if (finalVideoUrl) {
-          await prisma.video.create({
-            data: { executionLogId: executionId, url: finalVideoUrl, storagePath: `videos/${executionId}.webm` }
-          });
-        }
-        if (execResult.screenshotUrl) {
-          await prisma.screenshot.create({
-            data: { executionLogId: executionId, url: execResult.screenshotUrl, storagePath: `screenshots/${executionId}.png` }
-          });
-        }
+        const { finalVideoUrl } = await persistVideoArtifacts(
+          video,
+          executionId,
+          execResult,
+          generateClientVideo,
+          finalStepLogs,
+          videoStartTimeMs,
+          false,
+          ''
+        );
 
 
 
@@ -730,19 +687,17 @@ export const initExecutionWorker = (io: any) => {
           }
         }
 
-        await prisma.executionLog.update({
-          where: { id: executionId },
-          data: {
-            status: finalExecutionStatus,
-            completedAt: new Date(),
-            durationMs,
-            logs: JSON.stringify(logs),
-            stepLogs: JSON.stringify(finalStepLogs),
-            traceData: JSON.stringify(finalStepLogs),
-            planData: job.data.planData || null,
-            visualRegressionData: execResult.visualRegressionData || null
-          }
-        });
+        await persistExecutionResult(
+          executionId,
+          finalExecutionStatus,
+          durationMs,
+          finalStepLogs,
+          finalStepLogs, // wait, executionWorker uses finalStepLogs for traceData
+          job.data.planData || null,
+          JSON.stringify(logs),
+          false,
+          ''
+        );
         
         // Extract Healing Events
         try {

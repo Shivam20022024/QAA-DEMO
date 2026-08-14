@@ -22,11 +22,13 @@ const io = new Server(httpServer, {
 });
 
 import { initExecutionWorker } from './queue/executionWorker';
+import { initExcelBatchWorker } from './queue/excelBatchProcessor';
 
 app.set('io', io);
 
 // Initialize BullMQ background worker
 initExecutionWorker(io);
+initExcelBatchWorker(io);
 
 io.on('connection', (socket) => {
   console.log('Client connected:', socket.id);

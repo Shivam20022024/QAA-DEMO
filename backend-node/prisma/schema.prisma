@@ -3,17 +3,17 @@ generator client {
 }
 
 datasource db {
-  provider  = "sqlite"
-  url       = "file:./dev.db"
+  provider = "sqlite"
+  url      = "file:./dev.db"
 }
 
 model User {
-  id            String    @id @default(uuid())
-  email         String    @unique
+  id            String         @id @default(uuid())
+  email         String         @unique
   name          String?
-  credits       Int       @default(100)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  credits       Int            @default(100)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
   projects      Project[]
   subscriptions Subscription[]
   usage         UsageCredit[]
@@ -40,65 +40,69 @@ model UsageCredit {
 }
 
 model Project {
-  id          String      @id @default(uuid())
-  name        String
-  description String?
-  userId      String
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  suites      TestSuite[]
+  id              String           @id @default(uuid())
+  name            String
+  description     String?
+  userId          String
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  suites          TestSuite[]
   discoveredFlows DiscoveredFlow[]
   jiraIntegration JiraIntegration?
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  repositories    TestRepository[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 }
 
 model TestSuite {
-  id          String      @id @default(uuid())
+  id          String         @id @default(uuid())
   name        String
   description String?
   projectId   String
-  project     Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project     Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
   tests       TestRun[]
   executions  ExecutionLog[]
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
 }
 
 model TestRun {
-  id          String      @id @default(uuid())
-  name        String
-  intent      String
-  steps       String
-  suiteId     String
-  suite       TestSuite   @relation(fields: [suiteId], references: [id], onDelete: Cascade)
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  id        String    @id @default(uuid())
+  name      String
+  intent    String
+  steps     String
+  suiteId   String
+  suite     TestSuite @relation(fields: [suiteId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 }
 
 model ExecutionLog {
-  id            String         @id @default(uuid())
-  suiteId       String
-  suite         TestSuite      @relation(fields: [suiteId], references: [id], onDelete: Cascade)
-  status        String         // PENDING, RUNNING, PASSED, FAILED
-  browser       String         @default("chromium")
-  durationMs    Int?
-  startedAt     DateTime?
-  completedAt   DateTime?
-  logs          String?
-  stepLogs      String?          // Array of step-level traces
-  traceData     String?
-  planData      String?
-  reports       Report[]
-  screenshots   Screenshot[]
-  videos        Video[]
-  healingEvents HealingEvent[]
-  jiraTicketId  String?
-  jiraTicketUrl       String?
-  jiraAttachmentCount Int?
-  jiraSyncTimestamp   DateTime?
+  id                   String         @id @default(uuid())
+  suiteId              String
+  suite                TestSuite      @relation(fields: [suiteId], references: [id], onDelete: Cascade)
+  status               String // PENDING, RUNNING, PASSED, FAILED
+  browser              String         @default("chromium")
+  durationMs           Int?
+  startedAt            DateTime?
+  completedAt          DateTime?
+  logs                 String?
+  stepLogs             String? // Array of step-level traces
+  traceData            String?
+  planData             String?
+  reports              Report[]
+  screenshots          Screenshot[]
+  videos               Video[]
+  healingEvents        HealingEvent[]
+  jiraTicketId         String?
+  jiraTicketUrl        String?
+  jiraAttachmentCount  Int?
+  jiraSyncTimestamp    DateTime?
   visualRegressionData String?
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
+  parentExecutionId    String?
+  parentExecution      ExecutionLog?  @relation("ExecutionToChildren", fields: [parentExecutionId], references: [id], onDelete: Cascade)
+  childExecutions      ExecutionLog[] @relation("ExecutionToChildren")
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
 }
 
 model JiraIntegration {
@@ -164,4 +168,32 @@ model DiscoveredFlow {
   flowType    String?
   steps       String
   createdAt   DateTime @default(now())
-}
+}
+
+model TestRepository {
+  id         String             @id @default(uuid())
+  projectId  String
+  project    Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  filename   String
+  status     String             @default("MAPPING_REQUIRED")
+  totalCases Int                @default(0)
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+  testCases  ImportedTestCase[]
+}
+
+model ImportedTestCase {
+  id             String         @id @default(uuid())
+  repositoryId   String
+  repository     TestRepository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  originalId     String?
+  useCase        String?
+  scenario       String
+  steps          String
+  testData       String?
+  expectedResult String?
+  priority       String?
+  testType       String?
+  status         String         @default("PENDING")
+  executionLogId String?
+}
