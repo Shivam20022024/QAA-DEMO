@@ -579,9 +579,12 @@ export class ExecutionAgent {
             if (action.action.startsWith('assert')) {
                 emitLog('healing', `Healing Decision: REJECTED (Reason: Assertions are not eligible for healing)`);
                 if (action.scenarioName) {
-                    scenario_status[action.scenarioName] = 'FAIL';
+                    if (scenario_status[action.scenarioName] !== 'PASS') {
+                        scenario_status[action.scenarioName] = 'FAIL';
+                    }
                     failedScenarios.add(action.scenarioName);
                 }
+
                 addStep(action.action, 'FAILED', Date.now() - startTime, err.message, action.value, rawSelector);
                 logTranscriptEvent(action.action, rawSelector, err.message, 'FAILED', action.scenarioName);
                 break;
@@ -589,7 +592,9 @@ export class ExecutionAgent {
             emitLog('healing', `Healing Decision: ELIGIBLE`);
             if (err.message.includes("InvalidActionTargetError") || err.message.includes("WrongPageError") || err.message.includes("BlockedByAntiBotError") || err.message.includes("SELECTOR_RESOLUTION_FAILED") || err.message.includes("LOGIN_ASSERTION_FAILED") || err.message.includes("FILL_VERIFICATION_FAILED") || err.message.includes("EMPTY_FILL_VALUE") || err.message.includes("INVALID_ACTION_TARGET") || err.message.includes("Assertion failed")) {
                 if (action.scenarioName) {
-                    scenario_status[action.scenarioName] = 'FAIL';
+                    if (scenario_status[action.scenarioName] !== 'PASS') {
+                        scenario_status[action.scenarioName] = 'FAIL';
+                    }
                     failedScenarios.add(action.scenarioName);
                 }
                 addStep(action.action, 'FAILED', Date.now() - startTime, err.message, action.value, rawSelector);
@@ -598,7 +603,9 @@ export class ExecutionAgent {
             }
             if (attempts >= 4 || !action.selector) {
               if (action.scenarioName) {
-                 scenario_status[action.scenarioName] = 'FAIL';
+                 if (scenario_status[action.scenarioName] !== 'PASS') {
+                     scenario_status[action.scenarioName] = 'FAIL';
+                 }
                  failedScenarios.add(action.scenarioName);
               }
               emitLog('telemetry', `ACTION_FAILED=${action.action}`);
@@ -619,7 +626,9 @@ export class ExecutionAgent {
             const confidentSelectors = action.healedSelectors.filter((s: any) => s.confidence >= 0.85);
             if (confidentSelectors.length === 0) {
               if (action.scenarioName) {
-                  scenario_status[action.scenarioName] = 'FAIL';
+                  if (scenario_status[action.scenarioName] !== 'PASS') {
+                      scenario_status[action.scenarioName] = 'FAIL';
+                  }
                   failedScenarios.add(action.scenarioName);
               }
               addStep(action.action, 'FAILED', Date.now() - startTime, `HEALING_FAILED: ${err.message}`, action.value, rawSelector);

@@ -358,14 +358,20 @@ export const initExecutionWorker = (io: any) => {
                          
                          // 5-minute maximum per batch timeout
                          const batchTimeoutMs = 5 * 60 * 1000;
+                         let batchTimeoutId: NodeJS.Timeout;
                          const timeoutPromise = new Promise<never>((_, reject) => {
-                             setTimeout(() => reject(new Error('EXECUTION_BATCH_TIMEOUT')), batchTimeoutMs);
+                             batchTimeoutId = setTimeout(() => reject(new Error('EXECUTION_BATCH_TIMEOUT')), batchTimeoutMs);
                          });
                          
-                         const batchExecResult = await Promise.race([
-                             executeScriptWithRetry(batchScriptCode),
-                             timeoutPromise
-                         ]);
+                         let batchExecResult;
+                         try {
+                             batchExecResult = await Promise.race([
+                                 executeScriptWithRetry(batchScriptCode),
+                                 timeoutPromise
+                             ]);
+                         } finally {
+                             clearTimeout(batchTimeoutId!);
+                         }
                          
                          if (batchExecResult && batchExecResult.scenario_status) {
                              Object.assign(aggregatedExecResult.scenario_status, batchExecResult.scenario_status);
@@ -381,11 +387,16 @@ export const initExecutionWorker = (io: any) => {
                          
                          executedCount += (batches[b]?.length || 0);
                          
+                         let batchFailedScenarioCount = 0;
+                         if (batchExecResult && batchExecResult.scenario_status) {
+                             batchFailedScenarioCount = Object.values(batchExecResult.scenario_status).filter(s => s === 'FAIL').length;
+                         }
+
                          const batchCompletionContract = {
                              batchId: b + 1,
                              status: "completed",
                              executedScenarioCount: batches[b]?.length || 0,
-                             failedScenarioCount: 0 // handled via exceptions if it fails entirely
+                             failedScenarioCount: batchFailedScenarioCount
                          };
                          logMsg(`[Telemetry] BATCH_EXECUTION_COMPLETED=${b+1} CONTRACT=${JSON.stringify(batchCompletionContract)}`);
                      }
@@ -595,6 +606,15 @@ export const initExecutionWorker = (io: any) => {
              else if (status === 'FAIL') { failed_count++; executed_count++; }
              else if (status === 'IN_PROGRESS') { failed_count++; executed_count++; } // Did not finish
              else if (status === 'SKIPPED' || status === 'NOT_STARTED') { skipped_count++; }
+
+             let actionCount = 0;
+             let failedActionCount = 0;
+             if (execResult.transcriptEvents) {
+                const scenarioEvents = execResult.transcriptEvents.filter((e: any) => e.scenarioName === scenarioName);
+                actionCount = scenarioEvents.length;
+                failedActionCount = scenarioEvents.filter((e: any) => e.status === 'FAILED').length;
+             }
+             logMsg(`[Telemetry] AUTHORITATIVE_EXECUTION_RESULT scenario=${scenarioName} status=${status} actionCount=${actionCount} failedActionCount=${failedActionCount}`);
            }
            
            if (job.data.customScenario) {
@@ -641,6 +661,13 @@ export const initExecutionWorker = (io: any) => {
         
         if (reportRes && reportRes.content) {
           generatedReportContent = reportRes.content.markdown_report || JSON.stringify(reportRes.content, null, 2);
+          
+          let afterFailed = failed_count;
+          let afterPassed = passed_count;
+          if (reportRes.content.status === 'FAILED' && failed_count === 0) afterFailed = requested_count;
+          else if (reportRes.content.status === 'PASSED' && passed_count === 0) afterPassed = requested_count;
+          
+          logMsg(`[Telemetry] REPORT_RESULT_TRANSFORMATION beforeFailed=${failed_count} beforePassed=${passed_count} afterFailed=${afterFailed} afterPassed=${afterPassed}`);
         }
         
         if (reportRes && reportRes.url) {
