@@ -18,7 +18,7 @@ import { ScenarioParserAgent } from '../agents/ScenarioParserAgent';
 import { JiraService } from '../services/JiraService';
 import { generateClientVideo } from '../utils/videoProcessor';
 
-export const executionQueueName = 'test-executions';
+export const executionQueueName = 'test-executions-shivam';
 
 async function cleanupInterruptedJobs() {
   try {
